@@ -3,6 +3,12 @@
 All notable changes to followup-chips are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/); dates in Europe/Amsterdam.
 
+
+## [Unreleased]
+
+### Added
+- A small **Steer** button beside the send key in `kind="multi"` and `kind="answer"` blocks. It sends the composed selection into the running turn through `session.steer`, without the queue fallback the plain send path uses. A refused steer warns and leaves the block unsent; with no turn running it starts a normal turn. Plain chips are unchanged.
+
 ## [1.4.2] - 2026-12-16
 
 ### Added
@@ -10,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/); dates in Europe
   - **Repair** (all platforms): attributes stranded after a premature `}` (`::followups{q1="..."} label="1:nieuw"}`) are folded back into the brace body, so the early-close emit error no longer leaks as raw text under the chips - on the desktop transcript too. Fires only on the plugin's own directive name.
   - **Text render** (every platform except the desktop app): the directive is replaced by a plain numbered list (`title` kept as a heading; display-only `dN`/`label` dropped), so Telegram, WhatsApp, Discord, cron, TUI and CLI replies end in clean options instead of directive source text.
   - Fail-safe: anything without a well-formed `::followups{...}` body returns unchanged; an internal error logs and delivers the original reply. No `hold_stream`, so streaming is unaffected. Desktop replies pass through untouched unless a repair fired.
+
 
 ## [1.4.1] - 2026-12-11
 
