@@ -1,6 +1,6 @@
 name: followup-chips
 label: Follow-up Chips
-version: 1.4.1
+version: 1.4.2
 author: nuonrg
 homepage: https://github.com/nuonrg/hermes-plugin-followup-chips
 description: >
@@ -13,6 +13,10 @@ description: >
   row, kind="multi" checkbox selection, kind="answer" per-item reply fields,
   carry="1" re-offering of unanswered chips. Arc hover/running glow follows the
   live theme accent (classic sidebar accent or the redesigned shell's brand
-  color). Per-block choice state persists across reloads. No hooks, tools,
-  network or env vars.
+  color). Per-block choice state persists across reloads. Agent half also runs
+  an outbound guard (`transform_llm_output`): repairs premature-brace emit
+  errors on every platform and renders the directive as a plain numbered list
+  where chips cannot render (Telegram, WhatsApp, Discord, cron, TUI). No
+  tools, network or env vars.
 tags: [desktop, ux, chat]
+provides_hooks: [transform_llm_output]

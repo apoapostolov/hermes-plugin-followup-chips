@@ -1,0 +1,123 @@
+"""Tests for the 1.4.2 outbound guard (stdlib unittest, no deps).
+
+Run: python3 -m unittest discover tests
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from outbound import transform_reply
+
+CLEAN = 'Antwoord.\n\n::followups{q1="Optie A?" q2="Optie B?" other="true"}'
+
+
+class TestNoTouch(unittest.TestCase):
+    def test_plain_text_untouched(self):
+        self.assertIsNone(transform_reply("Helemaal geen directive.", platform="telegram"))
+
+    def test_clean_directive_desktop_passthrough(self):
+        self.assertIsNone(transform_reply(CLEAN, platform="desktop"))
+
+    def test_empty(self):
+        self.assertIsNone(transform_reply("", platform="desktop"))
+        self.assertIsNone(transform_reply(None, platform="telegram"))
+
+    def test_unclosed_brace_not_touched(self):
+        # No closing brace at all: the parser already shows it as text;
+        # inventing a repair here could eat prose.
+        self.assertIsNone(transform_reply('::followups{q1="a"', platform="telegram"))
+
+
+class TestRepair(unittest.TestCase):
+    def test_early_close_label_outside(self):
+        text = 'X\n::followups{q1="a?" q2="b?"} label="1:duur:~10 min"'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, 'X\n::followups{q1="a?" q2="b?" label="1:duur:~10 min"}')
+
+    def test_early_close_with_stray_closing_brace(self):
+        text = '::followups{q1="a?"} label="2:nieuw"}'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, '::followups{q1="a?" label="2:nieuw"}')
+
+    def test_multiple_stray_pairs(self):
+        text = '::followups{q1="a?"} q2="b?" other="true"}'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, '::followups{q1="a?" q2="b?" other="true"}')
+
+    def test_prose_after_stray_attrs_survives(self):
+        # The contract says nothing follows the directive line; if a model
+        # writes prose anyway, the repair must not eat it.
+        text = '::followups{q1="a?"} label="1:x"\n\nNaschrift.'
+        out = transform_reply(text, platform="desktop")
+        self.assertIn('::followups{q1="a?" label="1:x"}', out)
+        self.assertIn("Naschrift.", out)
+
+    def test_colon_inside_attr_value(self):
+        text = '::followups{q1="a?"} d1="over 1:30 uur"'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, '::followups{q1="a?" d1="over 1:30 uur"}')
+
+
+class TestTextRender(unittest.TestCase):
+    def test_telegram_renders_numbered_list(self):
+        out = transform_reply(CLEAN, platform="telegram")
+        self.assertEqual(out, "Antwoord.\n\n1. Optie A?\n2. Optie B?")
+
+    def test_title_kept_badges_and_dn_dropped(self):
+        text = '::followups{title="Volgende stappen" q1="A?" q2="B?" label="1:duur:x" d1="sub"}'
+        out = transform_reply(text, platform="discord")
+        self.assertEqual(out, "Volgende stappen\n1. A?\n2. B?")
+
+    def test_out_of_order_qnumbers_sort(self):
+        text = '::followups{q2="Tweede?" q1="Eerste?"}'
+        out = transform_reply(text, platform="whatsapp")
+        self.assertEqual(out, "1. Eerste?\n2. Tweede?")
+
+    def test_cron_and_unknown_platform_render(self):
+        for platform in ("cron", "tui", "", "signal"):
+            out = transform_reply(CLEAN, platform=platform)
+            self.assertEqual(out, "Antwoord.\n\n1. Optie A?\n2. Optie B?", platform)
+
+    def test_repair_then_render(self):
+        text = '::followups{q1="a?"} q2="b?" title="Keuzes"}'
+        out = transform_reply(text, platform="telegram")
+        self.assertEqual(out, "Keuzes\n1. a?\n2. b?")
+
+    def test_directive_without_questions_left_as_is(self):
+        # No qN at all: never blank out the reply, leave the raw text alone.
+        self.assertIsNone(transform_reply("::followups{title=" '"only a title"}', platform="telegram"))
+
+
+class TestRegister(unittest.TestCase):
+    def test_register_wires_hook_and_section(self):
+        class Ctx:
+            def __init__(self):
+                self.hooks = []
+                self.sections = []
+
+            def register_skill(self, *a, **k):
+                pass
+
+            def register_system_prompt_section(self, name, body):
+                self.sections.append(name)
+
+            def register_hook(self, name, cb, **k):
+                self.hooks.append((name, cb))
+
+        import __init__ as pkg  # package dir on sys.path when run via unittest
+
+        ctx = Ctx()
+        pkg.register(ctx)
+        self.assertIn("followup-chips.emit", ctx.sections)
+        self.assertEqual([n for n, _ in ctx.hooks], ["transform_llm_output"])
+        cb = ctx.hooks[0][1]
+        self.assertIsNone(cb())  # fail-safe with an empty payload
+        self.assertEqual(
+            cb(response_text=CLEAN, platform="telegram"),
+            "Antwoord.\n\n1. Optie A?\n2. Optie B?",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

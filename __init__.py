@@ -10,11 +10,26 @@ Desktop half (``desktop/plugin.js``): rendered by the Hermes desktop app; the
 app's unified-package reconciler copies it from this folder into
 ``desktop-plugins/followup-chips/`` automatically. No hooks, no tools, no
 network: the click arrives back as an ordinary next user turn.
+
+Outbound guard (``transform_llm_output`` hook, 1.4.2): repairs the known
+early-brace model error on every platform and renders the directive as a
+plain numbered list on platforms without a chip renderer (Telegram, WhatsApp,
+Discord, cron, TUI, CLI...). Desktop replies pass through unchanged unless a
+repair was needed. Fail-safe: anything without a well-formed directive is
+never touched.
 """
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
+
+try:  # loaded as a package (normal plugin-loader path)
+    from .outbound import transform_reply
+except ImportError:  # module loaded without a package context — plain import
+    from outbound import transform_reply  # type: ignore[no-redef]
+
+logger = logging.getLogger(__name__)
 
 _HERE = Path(__file__).resolve().parent
 
@@ -51,3 +66,14 @@ def register(ctx) -> None:
             ),
         )
     ctx.register_system_prompt_section("followup-chips.emit", _EMIT_RULES)
+
+    def _on_llm_output(*, response_text: str = "", platform: str = "", **_rest) -> str | None:
+        # Fail-safe: an unexpected payload shape or internal error must never
+        # swallow the user's reply — log once, deliver the original text.
+        try:
+            return transform_reply(response_text, platform=platform)
+        except Exception:  # noqa: BLE001 - the reply outranks the guard
+            logger.warning("followup-chips: outbound transform failed", exc_info=True)
+            return None
+
+    ctx.register_hook("transform_llm_output", _on_llm_output)
