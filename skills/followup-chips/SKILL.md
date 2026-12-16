@@ -1,7 +1,7 @@
 ---
 name: followup-chips
 description: Authoring rules for ::followups next-step chips (syntax, badges, kinds, when to emit or skip).
-version: 1.4.4
+version: 1.4.5
 ---
 
 # followup-chips (emit rules)

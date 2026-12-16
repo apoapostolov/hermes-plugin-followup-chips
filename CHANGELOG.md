@@ -3,6 +3,11 @@
 All notable changes to followup-chips are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/); dates in Europe/Amsterdam.
 
+## [1.4.5] - 2026-12-16
+
+### Added
+- **Mobile-aware outbound guard**: a turn submitted from a mobile app client (`ctx.turn_client()` kind `mobile`, or an android/ios client name) now gets the plain numbered list even when it runs inside a desktop-origin session. The chip renderer lives in the desktop app, but the person typing on a phone reads the reply on a screen that cannot draw chips — this matches the reply to the device that asked. Verified live against `hermes-mobile-android` 1.0.0. Typing on the desktop keeps chips, unchanged.
+
 ## [1.4.4] - 2026-12-16
 
 ### Added
