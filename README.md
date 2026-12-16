@@ -57,6 +57,9 @@ One directive per reply carries **all** attributes that fit, inside the same bra
 - **Answer complete** — the arc rests (driven by real `message.complete` / `message.start` gateway events, no timers).
 - **One active arc** — only the most recent choice ever runs; older blocks keep their ✓ but rest.
 - **Persistent** — choices survive window reloads via `ctx.storage` (keyed `hermes.plugin.followup-chips.choices`).
+
+- **Any count** — `q1..qN` parsed in numeric order, no hard limit.
+- **Steer, when the chat is working** — `kind="multi"` and `kind="answer"` end with the send key and a small **Steer** button. Send queues the composed text as the next turn; Steer calls `session.steer` on the live turn and never falls back to the queue. If the turn refuses it, a warning appears and the block stays unsent, so the selection can be retried. On an idle chat Steer starts a normal turn.
 - **Per-block isolation** — every block is keyed `sessionId::directive-source`; a new block always starts blank.
 
 ## Install
