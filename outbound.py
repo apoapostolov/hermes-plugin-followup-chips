@@ -27,9 +27,10 @@ import re
 # parser, not re-imposed here — we only move text around the closing brace.
 _DIRECTIVE_RE = re.compile(r"::followups\{([^{}]*)\}")
 
-# One or more `key="value"` pairs (plus an optional stray closing brace)
-# glued directly after the directive — exactly the early-close failure mode.
-_TRAILING_ATTRS_RE = re.compile(r'((?:\s+[a-zA-Z][A-Za-z0-9_-]*="[^"]*")+\s*}?)')
+# One or more `key="value"` pairs (plus an optional stray closing brace), or a
+# bare stray closing brace, glued directly after the directive — exactly the
+# early-close/double-brace failure modes (`... q3="x"} label="1:n"`, `...}}`).
+_TRAILING_ATTRS_RE = re.compile(r'((?:\s+[a-zA-Z][A-Za-z0-9_-]*="[^"]*")+\s*}?|\s*}+)')
 
 # `key="value"` pair inside a brace body.
 _ATTR_RE = re.compile(r'([a-zA-Z][A-Za-z0-9_-]*)="([^"]*)"')
@@ -51,7 +52,7 @@ def _fold_trailing(text: str) -> tuple[str, int]:
         if not trail:
             continue
         attrs = trail.group(1).strip()
-        if attrs.endswith("}"):  # the model's own late closing brace
+        while attrs.endswith("}"):  # the model's own late closing brace(s)
             attrs = attrs[:-1].rstrip()
         body = m.group(1)
         joined = f"{body} {attrs}".strip()

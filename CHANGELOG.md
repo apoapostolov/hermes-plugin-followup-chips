@@ -3,6 +3,11 @@
 All notable changes to followup-chips are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/); dates in Europe/Amsterdam.
 
+## [1.4.3] - 2026-12-16
+
+### Fixed
+- Outbound guard now also consumes stray closing braces glued after a directive (`...q3="..."}}`, seen live the same day 1.4.2 shipped): a bare `}` (or several) following the closing brace is stripped instead of leaking as loose text under the chips. Attribute folding from 1.4.2 is unchanged.
+
 ## [1.4.2] - 2026-12-16
 
 ### Added

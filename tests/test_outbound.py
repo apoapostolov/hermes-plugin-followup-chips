@@ -58,6 +58,22 @@ class TestRepair(unittest.TestCase):
         out = transform_reply(text, platform="desktop")
         self.assertEqual(out, '::followups{q1="a?" d1="over 1:30 uur"}')
 
+    def test_double_closing_brace(self):
+        # Live case (local-316ee909, 16-12): model emitted `...q3="..."}}`.
+        text = 'X\n::followups{q1="a?" q2="b?" q3="c?"}}'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, 'X\n::followups{q1="a?" q2="b?" q3="c?"}')
+
+    def test_multiple_stray_braces(self):
+        text = '::followups{q1="a?"}}}'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, '::followups{q1="a?"}')
+
+    def test_stray_brace_with_space(self):
+        text = '::followups{q1="a?"} }'
+        out = transform_reply(text, platform="desktop")
+        self.assertEqual(out, '::followups{q1="a?"}')
+
 
 class TestTextRender(unittest.TestCase):
     def test_telegram_renders_numbered_list(self):
