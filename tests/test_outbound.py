@@ -74,6 +74,22 @@ class TestRepair(unittest.TestCase):
         out = transform_reply(text, platform="desktop")
         self.assertEqual(out, '::followups{q1="a?"}')
 
+    def test_desktop_session_with_mobile_turn_renders_list(self):
+        # A phone tap on a desktop-origin session: renderer present, but the
+        # person reading cannot see chips -> text form wins (1.4.5).
+        text = 'X\n::followups{q1="a?" q2="b?"}'
+        out = transform_reply(text, platform="desktop", mobile=True)
+        self.assertEqual(out, "X\n1. a?\n2. b?")
+
+    def test_desktop_without_mobile_still_passthrough(self):
+        text = '::followups{q1="a?" q2="b?"}'
+        self.assertIsNone(transform_reply(text, platform="desktop", mobile=False))
+
+    def test_mobile_flag_on_text_platform_unchanged(self):
+        text = '::followups{q1="a?"}'
+        out = transform_reply(text, platform="telegram", mobile=True)
+        self.assertEqual(out, "1. a?")
+
 
 class TestTextRender(unittest.TestCase):
     def test_telegram_renders_numbered_list(self):

@@ -67,11 +67,37 @@ def register(ctx) -> None:
         )
     ctx.register_system_prompt_section("followup-chips.emit", _EMIT_RULES)
 
+    # Visibility while the mobile path settles: log each distinct turn_client
+    # kind seen on a chips-rendering session once (rare values, low volume).
+    _seen_clients: set = set()
+
+    def _is_mobile_turn(platform: str) -> bool:
+        """turn_client() is the label the submitting connection announced —
+        a per-TURN fact, so the same session served by the desktop renderer
+        can answer a phone tap with the text form. kind 'mobile' is the
+        declared signal; name hints catch apps that send no kind."""
+        try:
+            client = ctx.turn_client() if hasattr(ctx, "turn_client") else None
+        except Exception:  # noqa: BLE001 - detection is best-effort
+            return False
+        if not isinstance(client, dict):
+            return False
+        if platform in ("desktop", "local", ""):
+            key = repr(sorted(client.items()))
+            if key not in _seen_clients:
+                _seen_clients.add(key)
+                logger.info("followup-chips: turn_client seen on a %s turn: %r", platform, client)
+        if str(client.get("kind", "")).lower() == "mobile":
+            return True
+        name = str(client.get("name", "")).lower()
+        return any(h in name for h in ("android", "ios", "iphone", "ipad"))
+
     def _on_llm_output(*, response_text: str = "", platform: str = "", **_rest) -> str | None:
         # Fail-safe: an unexpected payload shape or internal error must never
         # swallow the user's reply — log once, deliver the original text.
         try:
-            return transform_reply(response_text, platform=platform)
+            return transform_reply(response_text, platform=platform,
+                                   mobile=_is_mobile_turn(platform))
         except Exception:  # noqa: BLE001 - the reply outranks the guard
             logger.warning("followup-chips: outbound transform failed", exc_info=True)
             return None

@@ -91,13 +91,19 @@ def _render_text(body: str) -> str:
     return "\n".join(lines)
 
 
-def transform_reply(text: str | None, platform: str = "") -> str | None:
+def transform_reply(text: str | None, platform: str = "", mobile: bool = False) -> str | None:
     """The outbound guard. Returns the rewritten reply, or None to leave it
-    exactly as emitted (the hook's no-change signal)."""
+    exactly as emitted (the hook's no-change signal).
+
+    ``mobile`` marks a turn submitted from a mobile app client (per-turn fact
+    from ``ctx.turn_client()``, kind ``mobile``): even on a desktop-origin
+    session, the person who typed the turn reads it on a phone that cannot
+    draw chips, so the reply gets the text form too.
+    """
     if not text or "::followups{" not in text:
         return None
     repaired, _ = _fold_trailing(text)
-    if platform in _RENDER_CHIPS_PLATFORMS:
+    if platform in _RENDER_CHIPS_PLATFORMS and not mobile:
         # Desktop renders chips: the repair alone may change the text.
         return repaired if repaired != text else None
     # No chip renderer here: replace every directive with its text form.
